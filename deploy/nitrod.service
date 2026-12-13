@@ -1,12 +1,12 @@
 [Unit]
 Description=nitro daemon (keyboard effects, thermal polling)
 After=systemd-modules-load.service nitro-apply.service
-ConditionPathExists=/sys/devices/platform/nitro
 StartLimitIntervalSec=60
 StartLimitBurst=5
 
 [Service]
 Type=simple
+ExecCondition=/usr/bin/modprobe nitro
 ExecStart=/usr/local/bin/nitrod
 Restart=on-failure
 RestartSec=2

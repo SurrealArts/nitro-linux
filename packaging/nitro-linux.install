@@ -143,7 +143,7 @@ post_install() {
     systemd-tmpfiles --create /usr/lib/tmpfiles.d/nitro-linux.conf >/dev/null 2>&1 || true
     systemctl enable nitro-apply.service nitrod.service
   fi
-  echo ":: Reboot once to load the nitro kernel module."
+  echo ":: Reboot, or run 'sudo systemctl start nitrod', to load the nitro kernel module."
   _auto_key
 }
 

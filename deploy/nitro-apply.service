@@ -1,10 +1,10 @@
 [Unit]
 Description=Apply /etc/nitro.conf (Acer Nitro)
 After=systemd-modules-load.service
-ConditionPathExists=/sys/devices/platform/nitro
 
 [Service]
 Type=oneshot
+ExecCondition=/usr/bin/modprobe nitro
 ExecStart=/usr/local/bin/nitro-apply
 RemainAfterExit=yes
 NoNewPrivileges=yes
