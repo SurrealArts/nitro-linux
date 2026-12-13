@@ -43,4 +43,15 @@ static inline int nitro_wb_fans_auto(
 	return gpu == NITRO_FAN_MODE_AUTO;
 }
 
+static inline unsigned int nitro_wb_other_mode(
+	unsigned int fan_count,
+	unsigned int prev_cpu,
+	unsigned int prev_gpu,
+	int target_cpu)
+{
+	if (fan_count < 2)
+		return 0;
+	return target_cpu ? prev_gpu : prev_cpu;
+}
+
 #endif

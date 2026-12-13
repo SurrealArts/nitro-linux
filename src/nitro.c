@@ -1156,25 +1156,30 @@ static int nitro_get_rpm(bool cpu, unsigned int *rpm)
 
 static int nitro_fan_write(struct nitro_device *nitro, u8 which, u8 duty)
 {
-	u8 prev_cpu = 0, prev_gpu = 0;
+	u8 prev_cpu = 0, prev_gpu = 0, other;
 	u8 bitmap = nitro->quirks->fan_count >= 2 ?
 		NITRO_FANBIT_BOTH : NITRO_FANBIT_CPU;
-	bool have_prev = false;
+	bool have_prev;
 	int ret;
 
 	mutex_lock(&nitro->lock);
-	if (!nitro_get_fan_behavior(nitro, bitmap, &prev_cpu, &prev_gpu))
-		have_prev = prev_cpu >= NITRO_FAN_MODE_AUTO &&
-			prev_cpu <= NITRO_FAN_MODE_CUSTOM && (
-				nitro->quirks->fan_count < 2 || (
-					prev_gpu >= NITRO_FAN_MODE_AUTO &&
-					prev_gpu <= NITRO_FAN_MODE_CUSTOM));
+	ret = nitro_get_fan_behavior(nitro, bitmap, &prev_cpu, &prev_gpu);
+	have_prev = !ret;
+	if (!have_prev && nitro_has_cap(nitro, NITRO_CAP_FAN_MODE) &&
+		nitro->quirks->fan_count >= 2) {
+		mutex_unlock(&nitro->lock);
+		return ret;
+	}
+	other = (u8)nitro_wb_other_mode(
+		nitro->quirks->fan_count,
+		prev_cpu, prev_gpu,
+		which == NITRO_FAN_CPU);
 	if (which == NITRO_FAN_CPU)
 		ret = nitro_set_fan_behavior(
-			NITRO_FANBIT_CPU, NITRO_FAN_MODE_CUSTOM, 0);
+			NITRO_FANBIT_CPU, NITRO_FAN_MODE_CUSTOM, other);
 	else
 		ret = nitro_set_fan_behavior(
-			NITRO_FANBIT_GPU, 0, NITRO_FAN_MODE_CUSTOM);
+			NITRO_FANBIT_GPU, other, NITRO_FAN_MODE_CUSTOM);
 	if (!ret)
 		ret = nitro_set_fan(which, duty);
 	if (ret && have_prev)
@@ -2015,6 +2020,7 @@ static int writeback_fan(
 		NITRO_FANBIT_BOTH : NITRO_FANBIT_CPU;
 	const char *name = which == NITRO_FAN_CPU ? "cpu" : "gpu";
 	u8 duty = 0, cpu = 0, gpu = 0, back_cpu = 0, back_gpu = 0;
+	u8 other;
 	int ret, err = 0, back = 0;
 
 	if (!nitro_wb_fan_allowed(
@@ -2051,10 +2057,14 @@ static int writeback_fan(
 	}
 	writeback_line(buf, size, pos, "read fan_%s=%u\n", name, duty);
 
+	other = (u8)nitro_wb_other_mode(
+		nitro->quirks->fan_count,
+		cpu, gpu,
+		which == NITRO_FAN_CPU);
 	ret = nitro_set_fan_behavior(
 		which == NITRO_FAN_CPU ? NITRO_FANBIT_CPU : NITRO_FANBIT_GPU,
-		which == NITRO_FAN_CPU ? NITRO_FAN_MODE_CUSTOM : 0,
-		which == NITRO_FAN_CPU ? 0 : NITRO_FAN_MODE_CUSTOM);
+		which == NITRO_FAN_CPU ? NITRO_FAN_MODE_CUSTOM : other,
+		which == NITRO_FAN_CPU ? other : NITRO_FAN_MODE_CUSTOM);
 	writeback_line(buf, size, pos, "set fan_%s mode=custom ret=%d\n",
 		name, ret);
 	if (ret) {
@@ -2943,6 +2953,7 @@ static int nitro_hwmon_write(
 	long val)
 {
 	struct nitro_device *nitro = dev_get_drvdata(dev);
+	u8 cpu = 0, gpu = 0, other;
 	u8 mode;
 	int ret;
 
@@ -2983,10 +2994,29 @@ static int nitro_hwmon_write(
 	}
 
 	mutex_lock(&nitro->lock);
-	if (channel)
-		ret = nitro_set_fan_behavior(NITRO_FANBIT_GPU, 0, mode);
-	else
-		ret = nitro_set_fan_behavior(NITRO_FANBIT_CPU, mode, 0);
+	other = 0;
+	ret = 0;
+	if (nitro->quirks->fan_count >= 2) {
+		ret = nitro_get_fan_behavior(
+			nitro, nitro_fan_bitmap(nitro),
+			&cpu, &gpu);
+		if (!ret)
+			other = (u8)nitro_wb_other_mode(
+				nitro->quirks->fan_count, cpu, gpu,
+				channel == 0);
+	}
+	if (!ret) {
+		if (channel)
+			ret = nitro_set_fan_behavior(
+				NITRO_FANBIT_GPU,
+				other,
+				mode);
+		else
+			ret = nitro_set_fan_behavior(
+				NITRO_FANBIT_CPU,
+				mode,
+				other);
+	}
 	mutex_unlock(&nitro->lock);
 	if (ret)
 		return ret;

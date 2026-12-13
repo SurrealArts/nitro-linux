@@ -42,6 +42,19 @@ int main(void)
 	expect("cpu not auto", nitro_wb_fans_auto(2, 0, 1), 0);
 	expect("gpu not auto", nitro_wb_fans_auto(2, 1, 0), 0);
 
+	expect("other mode, cpu target keeps gpu max",
+		nitro_wb_other_mode(2, 1, 2, 1), 2);
+	expect("other mode, gpu target keeps cpu custom",
+		nitro_wb_other_mode(2, 3, 1, 0), 3);
+	expect("other mode keeps raw zero",
+		nitro_wb_other_mode(2, 0, 0, 1), 0);
+	expect("other mode, gpu target ignores gpu field",
+		nitro_wb_other_mode(2, 1, 0, 0), 1);
+	expect("one fan has no other mode",
+		nitro_wb_other_mode(1, 1, 3, 1), 0);
+	expect("one fan has no other mode, gpu field",
+		nitro_wb_other_mode(1, 3, 2, 0), 0);
+
 	if (failures) {
 		printf("writeback guard check FAILED: %d assertion(s)\n", failures);
 		return 1;
