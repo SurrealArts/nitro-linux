@@ -54,6 +54,13 @@ static inline unsigned int nitro_wb_other_mode(
 	return target_cpu ? prev_gpu : prev_cpu;
 }
 
+static inline int nitro_wb_preserve_blocked(
+	unsigned int fan_count,
+	int have_prev)
+{
+	return fan_count >= 2 && !have_prev;
+}
+
 static inline int nitro_wb_mode_restore_ok(
 	unsigned int fan_count,
 	unsigned int cpu,

@@ -750,7 +750,10 @@ def cmd_set(arg):
             m = str(arg["value"])
             if m not in ("auto", "max", "custom"):
                 return {"ok": False, "err": "mode auto|max|custom"}
-            write(f"{SYS}/fan_mode", f"cpu={m} gpu={m}")
+            if QUIRKS.fan_count >= 2:
+                write(f"{SYS}/fan_mode", f"cpu={m} gpu={m}")
+            else:
+                write(f"{SYS}/fan_mode", f"cpu={m}")
             state["fan_mode"]["cpu"] = m
             state["fan_mode"]["gpu"] = m
         elif key in ("fan_cpu_mode", "fan_gpu_mode"):
@@ -762,7 +765,12 @@ def cmd_set(arg):
             if m not in ("auto", "max", "custom"):
                 return {"ok": False, "err": "mode auto|max|custom"}
             which, other = ("cpu", "gpu") if key == "fan_cpu_mode" else ("gpu", "cpu")
-            write(f"{SYS}/fan_mode", f"{which}={m} {other}={state['fan_mode'][other]}")
+            if QUIRKS.fan_count >= 2:
+                write(
+                    f"{SYS}/fan_mode",
+                    f"{which}={m} {other}={state['fan_mode'][other]}")
+            else:
+                write(f"{SYS}/fan_mode", f"{which}={m}")
             state["fan_mode"][which] = m
         elif key == "coolboost":
             if not QUIRKS.has_cap(CAP_COOLBOOST):

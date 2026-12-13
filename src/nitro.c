@@ -1165,8 +1165,10 @@ static int nitro_fan_write(struct nitro_device *nitro, u8 which, u8 duty)
 	mutex_lock(&nitro->lock);
 	ret = nitro_get_fan_behavior(nitro, bitmap, &prev_cpu, &prev_gpu);
 	have_prev = !ret;
-	if (!have_prev && nitro_has_cap(nitro, NITRO_CAP_FAN_MODE) &&
-		nitro->quirks->fan_count >= 2) {
+	if (nitro_wb_preserve_blocked(nitro->quirks->fan_count, have_prev)) {
+		pr_warn_ratelimited(
+			"fan %s write refused: fan_mode read failed (%d)\n",
+			which == NITRO_FAN_CPU ? "cpu" : "gpu", ret);
 		mutex_unlock(&nitro->lock);
 		return ret;
 	}
@@ -3014,23 +3016,27 @@ static int nitro_hwmon_write(
 		ret = nitro_get_fan_behavior(
 			nitro, nitro_fan_bitmap(nitro),
 			&cpu, &gpu);
-		if (!ret)
-			other = (u8)nitro_wb_other_mode(
-				nitro->quirks->fan_count, cpu, gpu,
-				channel == 0);
+		if (nitro_wb_preserve_blocked(
+			nitro->quirks->fan_count, !ret)) {
+			pr_warn_ratelimited("hwmon fan %s mode: fan_mode read failed (%d)\n",
+				channel ? "gpu" : "cpu", ret);
+			mutex_unlock(&nitro->lock);
+			return ret;
+		}
+		other = (u8)nitro_wb_other_mode(
+			nitro->quirks->fan_count, cpu, gpu,
+			channel == 0);
 	}
-	if (!ret) {
-		if (channel)
-			ret = nitro_set_fan_behavior(
-				NITRO_FANBIT_GPU,
-				other,
-				mode);
-		else
-			ret = nitro_set_fan_behavior(
-				NITRO_FANBIT_CPU,
-				mode,
-				other);
-	}
+	if (channel)
+		ret = nitro_set_fan_behavior(
+			NITRO_FANBIT_GPU,
+			other,
+			mode);
+	else
+		ret = nitro_set_fan_behavior(
+			NITRO_FANBIT_CPU,
+			mode,
+			other);
 	mutex_unlock(&nitro->lock);
 	if (ret)
 		return ret;

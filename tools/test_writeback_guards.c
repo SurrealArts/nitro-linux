@@ -54,6 +54,19 @@ int main(void)
 		nitro_wb_other_mode(1, 1, 3, 1), 0);
 	expect("one fan has no other mode, gpu field",
 		nitro_wb_other_mode(1, 3, 2, 0), 0);
+	expect("no fan has no other mode",
+		nitro_wb_other_mode(0, 3, 2, 1), 0);
+
+	expect("preserve, two fans, read failed",
+		nitro_wb_preserve_blocked(2, 0), 1);
+	expect("preserve, two fans, read ok",
+		nitro_wb_preserve_blocked(2, 1), 0);
+	expect("preserve, one fan, read failed",
+		nitro_wb_preserve_blocked(1, 0), 0);
+	expect("preserve, one fan, read ok",
+		nitro_wb_preserve_blocked(1, 1), 0);
+	expect("preserve, no fan, read failed",
+		nitro_wb_preserve_blocked(0, 0), 0);
 
 	expect("restore, cpu known, gpu zero",
 		nitro_wb_mode_restore_ok(2, 2, 0), 1);
@@ -69,6 +82,8 @@ int main(void)
 		nitro_wb_mode_restore_ok(2, 2, 4), 0);
 	expect("restore, one fan cpu known",
 		nitro_wb_mode_restore_ok(1, 2, 0), 1);
+	expect("restore, one fan cpu above custom",
+		nitro_wb_mode_restore_ok(1, 4, 0), 0);
 	expect("restore, one fan cpu zero",
 		nitro_wb_mode_restore_ok(1, 0, 0), 1);
 	expect("restore, one fan ignores gpu",

@@ -46,6 +46,8 @@ The bitmap is read at load, with a short retry because a cold boot can reach the
 
 `pwmN` reads `round(duty * 255 / 100)`; a write converts back to a percentage and switches that fan to custom, the same path `fan_cpu` and `fan_gpu` use. `pwmN_enable` writes only that fan's mode and leaves the other fan alone. The PWM channels are not created in probe mode.
 
+On a two-fan model every single-fan write reads the current mode pair first and sends the other fan's mode back in its field, so firmware that ignores the bitmap cannot reset that fan. If that read fails, the write is refused instead of sending 0. A one-fan model has no GPU mode field: `gpu=` is rejected with `EINVAL`, while a bare mode or `cpu=` remains valid input.
+
 ### Keyboard backlight timeout (WMI APGE)
 
 The 30-second timeout is not on the gaming GUID. It uses the APGE interface: GUID `61EF69EA-865C-4BC3-A502-A0DEBA0CB531`, ACPI object id `AA` -> method `WMAA` in SSDT12. Method `1` is SET and `2` is GET; both take an 8-byte little-endian payload that `WMAA` forwards to firmware through `WSMI`.
