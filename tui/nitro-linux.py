@@ -35,7 +35,7 @@ import syslog
 import time
 from collections import deque
 
-VERSION = "2.4.1"
+VERSION = "2.4.2"
 
 
 def project_version():
