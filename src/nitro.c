@@ -1380,6 +1380,8 @@ static ssize_t fan_mode_store(
 				return ret;
 			have_cpu = true;
 		} else if (!strcmp(key, "gpu") && !have_gpu) {
+			if (nitro->quirks->fan_count < 2)
+				return -EINVAL;
 			ret = nitro_fan_mode_parse(val, &gpu);
 			if (ret)
 				return ret;
@@ -2019,7 +2021,7 @@ static int writeback_fan(
 	u8 bitmap = nitro->quirks->fan_count >= 2 ?
 		NITRO_FANBIT_BOTH : NITRO_FANBIT_CPU;
 	const char *name = which == NITRO_FAN_CPU ? "cpu" : "gpu";
-	u8 duty = 0, cpu = 0, gpu = 0, back_cpu = 0, back_gpu = 0;
+	u8 duty = 0, want = 0, cpu = 0, gpu = 0, back_cpu = 0, back_gpu = 0;
 	u8 other;
 	int ret, err = 0, back = 0;
 
@@ -2028,6 +2030,10 @@ static int writeback_fan(
 		writeback_line(buf, size, pos, nitro->quirks->fan_count ?
 			"skip: this model reports one fan\n" :
 			"skip: this model reports no fan\n");
+		return -ENODEV;
+	}
+	if (!nitro_has_cap(nitro, NITRO_CAP_FAN)) {
+		writeback_line(buf, size, pos, "skip: fan control disabled\n");
 		return -ENODEV;
 	}
 
@@ -2056,6 +2062,7 @@ static int writeback_fan(
 		goto out;
 	}
 	writeback_line(buf, size, pos, "read fan_%s=%u\n", name, duty);
+	want = duty;
 
 	other = (u8)nitro_wb_other_mode(
 		nitro->quirks->fan_count,
@@ -2086,7 +2093,14 @@ static int writeback_fan(
 		err = ret;
 		goto restore;
 	}
-	writeback_line(buf, size, pos, "verify fan_%s=%u\n", name, duty);
+	if (duty != want) {
+		writeback_line(buf, size, pos,
+			"verify fan_%s=%u (expected %u)\n", name, duty, want);
+		err = -EIO;
+	} else {
+		writeback_line(buf, size, pos, "verify fan_%s=%u\n",
+			name, duty);
+	}
 
 restore:
 	back = nitro_set_fan_behavior(bitmap, cpu, gpu);
@@ -4046,18 +4060,18 @@ static void __exit nitro_exit(void)
 			bri = nitro->saved_dyn[3];
 
 		mutex_lock(&nitro->lock);
-		/* best-effort restore, ignore errors during unload */
 		if (
 			nitro->have_fan_modes &&
 			nitro_has_cap(nitro, NITRO_CAP_FAN_MODE) &&
-			nitro->saved_fan_cpu_mode >= NITRO_FAN_MODE_AUTO &&
-			(nitro->quirks->fan_count < 2 ||
-			nitro->saved_fan_gpu_mode >= NITRO_FAN_MODE_AUTO))
+			nitro_wb_mode_restore_ok(nitro->quirks->fan_count,
+				nitro->saved_fan_cpu_mode,
+				nitro->saved_fan_gpu_mode))
 			nitro_set_fan_behavior(
 				nitro->quirks->fan_count >= 2 ?
 					NITRO_FANBIT_BOTH : NITRO_FANBIT_CPU,
 				nitro->saved_fan_cpu_mode,
-				nitro->saved_fan_gpu_mode);
+				nitro->quirks->fan_count >= 2 ?
+					nitro->saved_fan_gpu_mode : 0);
 		if (nitro_has_cap(nitro, NITRO_CAP_FAN)) {
 			if (nitro->have_fan_cpu)
 				nitro_set_fan(NITRO_FAN_CPU, nitro->saved_fan_cpu);

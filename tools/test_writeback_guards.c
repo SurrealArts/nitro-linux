@@ -55,6 +55,27 @@ int main(void)
 	expect("one fan has no other mode, gpu field",
 		nitro_wb_other_mode(1, 3, 2, 0), 0);
 
+	expect("restore, cpu known, gpu zero",
+		nitro_wb_mode_restore_ok(2, 2, 0), 1);
+	expect("restore, cpu zero, gpu known",
+		nitro_wb_mode_restore_ok(2, 0, 2), 1);
+	expect("restore, both zero",
+		nitro_wb_mode_restore_ok(2, 0, 0), 1);
+	expect("restore, cpu above custom",
+		nitro_wb_mode_restore_ok(2, 4, 0), 0);
+	expect("restore, gpu above custom",
+		nitro_wb_mode_restore_ok(2, 0, 4), 0);
+	expect("restore, cpu known gpu above custom",
+		nitro_wb_mode_restore_ok(2, 2, 4), 0);
+	expect("restore, one fan cpu known",
+		nitro_wb_mode_restore_ok(1, 2, 0), 1);
+	expect("restore, one fan cpu zero",
+		nitro_wb_mode_restore_ok(1, 0, 0), 1);
+	expect("restore, one fan ignores gpu",
+		nitro_wb_mode_restore_ok(1, 0, 2), 1);
+	expect("restore, no fan",
+		nitro_wb_mode_restore_ok(0, 2, 2), 0);
+
 	if (failures) {
 		printf("writeback guard check FAILED: %d assertion(s)\n", failures);
 		return 1;

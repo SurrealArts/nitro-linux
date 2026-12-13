@@ -105,7 +105,7 @@ echo fan_cpu > /sys/devices/platform/nitro/writeback
 cat /sys/devices/platform/nitro/writeback
 ```
 
-Supported paths: `fan_cpu`, `fan_gpu`, `fan_mode`, `ftbl`, `opms`, `kbd_timeout`, `kbd_static`, `kbd_dynamic`, `coolboost`. Each one reads the current value, writes that exact value back, re-reads it, and restores the mode it had to switch — the fan paths go through `custom` like the normal control and put the previous mode back afterwards. `kbd_static` is the first exception: it reads the four zone colours, writes their bitwise inverse through the full static path (`0x02` zones-on, per-zone `0x06`, `0x14` brightness), verifies the read-back, then restores the original colours, because a same-value colour write cannot distinguish a working path from firmware that ignores writes. `kbd_dynamic` is the second exception: when `0x15` reports no effect state there is no same value to write, so it first enables the static path (`0x02` zones-on, the current zone colours and brightness), then writes a known effect (mode 1, red), reads `0x15` back, and restores the static colours. The report prints the reply even when a status-prefixed reply returns a non-zero status; 0-based replies are shifted into the same layout first. It is a visual test, not a promotion by itself; the reporter has to confirm the keyboard changed. A report from an AN515-57:
+Supported paths: `fan_cpu`, `fan_gpu`, `fan_mode`, `ftbl`, `opms`, `kbd_timeout`, `kbd_static`, `kbd_dynamic`, `coolboost`. Each one reads the current value, writes that exact value back, re-reads it, compares the re-read value with what it wrote, and restores the mode it had to switch — the fan paths go through `custom` like the normal control and put the previous mode back afterwards. `kbd_static` is the first exception: it reads the four zone colours, writes their bitwise inverse through the full static path (`0x02` zones-on, per-zone `0x06`, `0x14` brightness), verifies the read-back, then restores the original colours, because a same-value colour write cannot distinguish a working path from firmware that ignores writes. `kbd_dynamic` is the second exception: when `0x15` reports no effect state there is no same value to write, so it first enables the static path (`0x02` zones-on, the current zone colours and brightness), then writes a known effect (mode 1, red), reads `0x15` back, and restores the static colours. The report prints the reply even when a status-prefixed reply returns a non-zero status; 0-based replies are shifted into the same layout first. It is a visual test, not a promotion by itself; the reporter has to confirm the keyboard changed. A report from an AN515-57:
 
 ```text
 path=fan_cpu
@@ -113,7 +113,7 @@ read fan_mode cpu=auto gpu=auto
 read fan_cpu=50
 set fan_cpu mode=custom ret=0
 set fan_cpu=50 ret=0
-verify fan_cpu=5
+verify fan_cpu=50
 restore fan_mode cpu=auto gpu=auto ret=0
 verify fan_mode cpu=auto gpu=auto
 result=ok ret=0
@@ -124,6 +124,8 @@ The rules that make this safe to hand to a reporter:
 - The value always comes from a read on that model. Nothing here accepts a typed value. The two visual tests are the exceptions: `kbd_static` writes the inverse of the colours it read, and `kbd_dynamic` writes a known effect when the machine reports no effect state; both restore the previous static colours.
 - A path that cannot read first does not write at all, so a machine whose APGE GET fails never receives an APGE SET through this node.
 - A fan path refuses when `fan_mode` reads back a value outside auto/max/custom, because it could not guarantee the restore.
+- A fan path also refuses with `skip: fan control disabled` when `disable_fan=1` cleared fan control.
+- A re-read that differs from the value written prints `(expected <value>)` and reports `result=error`. The previous mode is still restored, so a mismatch is evidence, not a stuck machine.
 - `coolboost` refuses unless the model advertises the CoolBoost backend and the fans it can see report `auto`, the same rules the normal control enforces.
 - The fan paths restore the previous fan mode, so a test leaves the machine as it found it. Confirm with `cat fan_mode` afterwards.
 - Run one path at a time, and stop `nitrod` first if it applies a fan profile, so a timer cannot race the restore. FTBL, OPMS, and CoolBoost can spin the fans up briefly while the value is re-applied.

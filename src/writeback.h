@@ -54,4 +54,18 @@ static inline unsigned int nitro_wb_other_mode(
 	return target_cpu ? prev_gpu : prev_cpu;
 }
 
+static inline int nitro_wb_mode_restore_ok(
+	unsigned int fan_count,
+	unsigned int cpu,
+	unsigned int gpu)
+{
+	if (!fan_count)
+		return 0;
+	if (cpu > NITRO_FAN_MODE_CUSTOM)
+		return 0;
+	if (fan_count < 2)
+		return 1;
+	return gpu <= NITRO_FAN_MODE_CUSTOM;
+}
+
 #endif
